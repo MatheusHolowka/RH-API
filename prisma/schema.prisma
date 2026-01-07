@@ -1,0 +1,134 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql" 
+  url      = env("DATABASE_URL") 
+}
+
+
+model Tenant {
+  id            String    @id @default(uuid())
+  nomeEmpresa   String    @map("nome_empresa")
+  subdominio    String?   @unique
+  configuracoes Json?
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  usuarios      Usuario[]
+
+  templateChecklists TemplateChecklist[]
+  templateItens      TemplateItem[]
+  processos       Processo[]
+  processoItens   ProcessoItem[]
+
+  @@map("tenants")
+}
+
+model Usuario {
+  id         String   @id @default(uuid())
+  email      String   @unique
+  nome       String?
+  senhaHash  String   @map("senha_hash")
+  role       Role     @default(MEMBRO) 
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  tenantId String   @map("tenant_id")
+  tenant   Tenant   @relation(fields: [tenantId], references: [id])
+  tarefasResponsaveis ProcessoItem[] @relation("Responsavel")
+  tarefasConcluidas   ProcessoItem[] @relation("ConcluidoPor")
+
+  @@map("usuarios") 
+}
+
+enum Role {
+  ADMIN_TENANT 
+  MEMBRO       
+}
+
+model TemplateChecklist {
+  id        String   @id @default(uuid())
+  titulo    String   
+  descricao String?
+
+  tenantId  String   @map("tenant_id")
+  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+
+  itens     TemplateItem[]
+  processos Processo[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  
+
+  @@map("template_checklists")
+}
+
+model TemplateItem {
+  id           String   @id @default(uuid())
+  tituloTarefa String   @map("titulo_tarefa") 
+  descricao    String? 
+  ordem        Int    
+
+  templateId String   @map("template_id")
+  template   TemplateChecklist @relation(fields: [templateId], references: [id], onDelete: Cascade)
+
+  tenantId   String   @map("tenant_id")
+  tenant     Tenant   @relation(fields: [tenantId], references: [id])
+
+  @@map("template_itens")
+}
+model Processo {
+  id     String @id @default(uuid())
+  titulo String 
+  status StatusProcesso @default(PENDENTE)
+
+  tenantId String @map("tenant_id")
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+
+  templateId String   @map("template_id")
+  template   TemplateChecklist @relation(fields: [templateId], references: [id], onDelete: NoAction) // NUNCA apagar um template se um processo estiver usando
+
+  itens    ProcessoItem[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("processos")
+}
+
+model ProcessoItem {
+  id           String  @id @default(uuid())
+  tituloTarefa String  @map("titulo_tarefa") 
+  descricao    String?
+  status       StatusProcessoItem @default(PENDENTE)
+
+  processoId String       @map("processo_id")
+  processo   Processo     @relation(fields: [processoId], references: [id], onDelete: Cascade) // Se o processo for deletado, os itens vão junto
+
+  tenantId   String       @map("tenant_id")
+  tenant     Tenant       @relation(fields: [tenantId], references: [id])
+
+  responsavelId String?      @map("responsavel_id")
+  responsavel   Usuario?     @relation("Responsavel", fields: [responsavelId], references: [id], onDelete: SetNull)
+
+  concluidoPorId String?      @map("concluido_por_id")
+  concluidoPor   Usuario?     @relation("ConcluidoPor", fields: [concluidoPorId], references: [id], onDelete: SetNull)
+  dataConclusao  DateTime?    @map("data_conclusao")
+
+  @@map("processo_itens")
+}
+
+// --- Enums para os status ---
+enum StatusProcesso {
+  PENDENTE
+  EM_ANDAMENTO
+  CONCLUIDO
+}
+
+enum StatusProcessoItem {
+  PENDENTE
+  CONCLUIDO
+}

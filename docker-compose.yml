@@ -1,0 +1,38 @@
+# A linha 'version' foi removida conforme o aviso do Docker
+services:
+  # Serviço do banco de dados (sem alteração)
+  db:
+    image: postgres:15
+    container_name: onboardflow_db
+    restart: always
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: adminpassword
+      POSTGRES_DB: onboardflow
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  # --- NOVO SERVIÇO pgAdmin ---
+  # Substituímos o 'adminer' por este
+  pgadmin:
+    image: dpage/pgadmin4:latest # Imagem oficial
+    container_name: onboardflow_pgadmin
+    restart: always
+    environment:
+      # --- Credenciais PARA LOGAR NO PGADMIN ---
+      PGADMIN_DEFAULT_EMAIL: admin@admin.com
+      PGADMIN_DEFAULT_PASSWORD: admin
+    ports:
+      # Vamos usar a porta 5050 no seu computador
+      - "5050:80"
+    volumes:
+      # Volume para salvar as configurações do pgAdmin
+      - pgadmin_data:/var/lib/pgadmin
+    depends_on:
+      - db # Só inicia depois do banco
+
+volumes:
+  postgres_data:
+  pgadmin_data: # Adicionamos o volume do pgAdmin aqui
